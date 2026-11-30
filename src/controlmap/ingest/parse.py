@@ -48,6 +48,14 @@ SUPPORTED_TYPES = (
     }
 )
 
+FENCE = re.compile(r"^\s*```")
+HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
+
+
+def heading_title(title: str) -> str:
+    """Clean and strip a heading title."""
+    return title.strip()
+
 
 @dataclass
 class ParsedPage:
