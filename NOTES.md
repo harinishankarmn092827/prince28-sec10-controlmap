@@ -640,3 +640,18 @@ Spot checks (5 per strategy, seed 11). For each: could it answer a question alon
 ### One thing that went wrong today, and how I fixed it
 
 During the initial unit testing of the chunking strategies, the fixed strategy's default overlap (60 tokens) caused a validation error when tested with smaller token limits (50 tokens). I updated the dispatch test to explicitly specify proportional overlap parameters, ensuring robust test isolation across custom configurations.
+
+### D11 · Stretch tasks
+
+1. **Try a third size (`--tokens 250`)**:
+   - Re-chunked all 17 documents with `structure --rebuild --tokens 250`: produced **15,303 chunks** (2,840 parents, 3,093,729 tokens), **median 232 tokens** (down from 349), P10 94, P90 248, max 305, **590 chunks over the 250-token limit** (vs 157 over 400), and **72 duplicate chunks** (up from 3).
+   - Restored the corpus to **400 tokens** (9,837 chunks, median 349) before Day 12 embeddings. A 250-token limit increases chunk count by 55.6% (higher embedding cost and storage) and pushes more blocks over the limit, whereas 400 tokens keeps complete NIST control enhancements and SEBI compliance clauses intact.
+2. **The worst document**:
+   - `SP 800-53 Revision 5 Catalog` (`doc 24`) is the largest document with **8,162 chunks** (**82%** of all 9,837 structure chunks), followed by `Security and Privacy Controls SP 800-53 Revision 5` (1,260 chunks) and `SEBI CSCRF Circular August 2024` (280 chunks).
+   - **Decision:** Keep `SP 800-53 Revision 5 Catalog` in the corpus. Unlike generic release notes, ControlMap's GRC audit workflow actively maps controls against NIST SP 800-53 definitions and parameters. However, because it represents 82% of all chunks, search and retrieval should apply metadata filters (`framework`, `doc_kind`) so catalog entries do not crowd out SEBI CSCRF circulars on regulatory queries.
+3. **A table question**:
+   - For tabular compliance questions (such as SEBI CSCRF applicability categories or NIST baseline control tables), `structure` chunking keeps tabular sections and their preceding headers together (and links neighbouring units via `parent_id` up to 1,200 tokens), producing **0** pipe-split chunks.
+   - In contrast, `fixed` chunking cuts strictly by token window: across the corpus, **8** `fixed` chunks began mid-line on a `|` character, and **8 of 8 (100%)** were missing the table header separator (`|---|`), separating data rows from their column headers.
+4. **Semantic chunking, on paper**:
+   - Semantic chunking embeds every individual sentence and splits where cosine similarity between adjacent sentences drops.
+   - We did not build it today because embedding every sentence across ~3.1M tokens would cost significant API calls, tokens, and latency *before* we even store chunks—whereas `structure` chunking uses Markdown headings, blank lines, and code/table fences for **$0** today, and tomorrow's Day 12 run embeds the final 9,837 chunks in a single pass.
