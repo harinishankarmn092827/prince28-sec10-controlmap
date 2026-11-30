@@ -50,6 +50,7 @@ indent-style = "space"
 
 [tool.poe.tasks]
 dev = "uvicorn app.main:app --reload"
+worker = "arq app.workers.ingest_worker.WorkerSettings"
 lint = "ruff check ."
 test = "python -m pytest tests/unit -v"
 test-integration = "python -m pytest tests/integration -v"

@@ -8,6 +8,7 @@ import hashlib
 import json
 import random
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -483,7 +484,14 @@ async def _download(
 
             digest.update(chunk)
 
-    temporary.replace(destination)
+    for attempt in range(5):
+        try:
+            temporary.replace(destination)
+            break
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.1)
 
     return {
         "url": source.url,
