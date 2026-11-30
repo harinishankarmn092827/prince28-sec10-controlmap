@@ -107,6 +107,8 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    volumes:
+      - ./data/raw:/app/data/raw:ro
     command:
       - arq
       - app.workers.ingest_worker.WorkerSettings

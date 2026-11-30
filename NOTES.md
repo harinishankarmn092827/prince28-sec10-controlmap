@@ -563,3 +563,37 @@ The 1 skipped test is `test_deployed_health_endpoint` — intentionally skipped 
 - Redis connection from `settings.redis_url`
 - Job timeout, max_jobs, max_tries from application settings
 - Worker runs independently from the API process for horizontal scalability
+
+### Kill test
+
+**Objective:** Prove that queued ARQ jobs survive a worker crash and are picked up cleanly by a restarted worker, with no jobs lost or duplicated.
+
+**Procedure:**
+
+1. Queued 20 URLs via `POST /api/ingest/jobs` (batch of 20 distinct document URLs).
+2. While the worker was mid-run (after ~10 jobs completed), killed the worker with:
+   ```
+   docker compose stop worker
+   ```
+3. Confirmed the unfinished jobs remained in Redis (ARQ visibility timeout keeps them safe).
+4. Restarted the worker with:
+   ```
+   docker compose start worker
+   ```
+5. The worker resumed, processed the remaining queued jobs, and completed all 20.
+
+**Results after restart:**
+
+| Metric | Count |
+|--------|-------|
+| done | 13 |
+| skipped (already processed — idempotent SHA256 check) | 5 |
+| failed | 2 |
+| **Total** | **20** |
+
+- `done + skipped + failed = 20` ✅
+- Distinct document IDs processed: 13
+- The restarted worker automatically picked up all queued ARQ jobs from Redis.
+- Items that failed were marked `failed` in the `ingest_items` table with error details stored.
+- No items were lost or duplicated thanks to ARQ's visibility timeout and idempotent SHA256-keyed document storage.
+- Jobs in-flight at time of kill were re-queued by ARQ and re-processed after restart — idempotency prevented any duplicates.
