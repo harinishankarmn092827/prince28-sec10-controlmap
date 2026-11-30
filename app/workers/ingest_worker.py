@@ -13,6 +13,8 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.database.connection import AsyncSessionLocal
 from app.database.models import Document, IngestItem, IngestJob
+from controlmap.db.chunks import ChunkRepository
+from controlmap.ingest.chunk import chunk_pages
 from src.controlmap.ingest.fetch import Source, fetch_all, read_sources
 from src.controlmap.ingest.parse import parse_document
 from src.controlmap.ingest.store import (
@@ -238,6 +240,19 @@ async def process_ingest_item(ctx: dict, item_id: int) -> dict:
                 )
 
             document_id = document.id
+
+            # Chunk the document if not already chunked with the chosen strategy
+            repo = ChunkRepository(session)
+            if not await repo.exists(document_id, settings.chunk_strategy):
+                pages_data = await repo.pages(document_id)
+                if pages_data:
+                    pieces = chunk_pages(
+                        pages_data,
+                        strategy=settings.chunk_strategy,
+                        max_tokens=settings.chunk_tokens,
+                        overlap=settings.chunk_overlap,
+                    )
+                    await repo.replace(document, settings.chunk_strategy, pieces)
 
         await update_item(
             item_id,

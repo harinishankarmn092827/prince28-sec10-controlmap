@@ -1,6 +1,7 @@
 """SQLAlchemy models for ControlMap."""
 
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import (
     Date,
@@ -52,6 +53,14 @@ class Document(Base):
         back_populates="document",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def metadata_(self) -> dict:
+        return self.document_metadata
+
+    @metadata_.setter
+    def metadata_(self, value: dict) -> None:
+        self.document_metadata = value
 
 
 class Page(Base):
@@ -387,5 +396,55 @@ class IngestItem(Base):
             "job_id",
             "source_url",
             name="uq_ingest_item_job_source",
+        ),
+    )
+
+
+class Chunk(Base):
+    """A piece of a document: the unit that is embedded, searched and cited."""
+
+    __tablename__ = "chunks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # small-to-big: a chunk may point at a bigger chunk of the same section
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("chunks.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    strategy: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # fixed or structure
+    ordinal: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )  # position inside the document, in reading order
+    kind: Mapped[str] = mapped_column(String(10), server_default="text", nullable=False)
+    page_no: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )  # the page a citation points to
+    page_end: Mapped[int] = mapped_column(Integer, nullable=False)
+    headings: Mapped[list[str]] = mapped_column(
+        JSONB, server_default="[]", nullable=False
+    )
+    # Copied from the document, so that a filtered search never needs a join
+    metadata_: Mapped[dict[str, Any]] = mapped_column(
+        "metadata", JSONB, server_default="{}", nullable=False
+    )
+    tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(
+        String(64), index=True, nullable=False
+    )  # of the text
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "document_id", "strategy", "ordinal", name="uq_chunks_doc_strategy_ordinal"
+        ),
+        Index(
+            "ix_chunks_metadata_gin",
+            "metadata",
+            postgresql_using="gin",
+            postgresql_ops={"metadata": "jsonb_path_ops"},
         ),
     )

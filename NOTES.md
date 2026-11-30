@@ -597,3 +597,46 @@ The 1 skipped test is `test_deployed_health_endpoint` — intentionally skipped 
 - Items that failed were marked `failed` in the `ingest_items` table with error details stored.
 - No items were lost or duplicated thanks to ARQ's visibility timeout and idempotent SHA256-keyed document storage.
 - Jobs in-flight at time of kill were re-queued by ARQ and re-processed after restart — idempotency prevented any duplicates.
+
+### Chunks measurement
+
+<!-- chunks:start -->
+
+| Strategy | Documents | Chunks | Parents | Tokens | Min | P10 | Median | P90 | Max | Tiny (<20) | Over (>400) | Duplicates | Biggest Document |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| structure | 17 | 9837 | 2984 | 3,097,322 | 1 | 183 | 349 | 396 | 465 | 1 | 157 | 3 | SP 800-53 Revision 5 Catalog (82%) |
+| fixed | 17 | 9262 | 0 | 3,632,907 | 1 | 384 | 394 | 399 | 399 | 1 | 0 | 3 | SP 800-53 Revision 5 Catalog (83%) |
+
+#### Token Size Histogram
+
+| Strategy | 0-50 | 50-100 | 100-200 | 200-300 | 300-400 | 400-600 | 600-1000 | >1000 |
+|---|---|---|---|---|---|---|---|---|
+| structure | 38 | 296 | 853 | 2361 | 6089 | 200 | 0 | 0 |
+| fixed | 1 | 5 | 6 | 4 | 9246 | 0 | 0 | 0 |
+
+<!-- chunks:end -->
+
+### D11 · My decision
+
+Spot checks (5 per strategy, seed 11). For each: could it answer a question alone?
+
+| # | Strategy | Document, page | Tokens | Makes sense alone? | Problem (cut in half, no context, etc.) |
+|---|---|---|---|---|---|
+| 1 | structure | SP 800-53 Revision 5 Catalog, page 1044 | 394 | Yes | None - full control parameter guidelines intact |
+| 2 | structure | SP 800-53 Revision 5 Catalog, page 1045 | 385 | Yes | None - complete SI-5.1 control enhancement block |
+| 3 | structure | SP 800-53 Revision 5 Catalog, page 1075 | 108 | Yes | None - clean related links block |
+| 4 | structure | Security and Privacy Controls SP 800-53 Revision 5, page 23 | 75 | Yes | None - complete editorial change block |
+| 5 | structure | Security and Privacy Controls SP 800-53 Revision 5, page 329 | 389 | Yes | None - full section on application layer vulnerabilities |
+| 6 | fixed | SP 800-53 Revision 5 Catalog, page 1098 | 399 | Partial | Arbitrary window cut across catalog properties |
+| 7 | fixed | SP 800-53 Revision 5 Catalog, page 1099 | 398 | No | Cut mid-word ("og.groups") and mid-property definition |
+| 8 | fixed | SP 800-53 Revision 5 Catalog, page 1130 | 392 | Partial | Mid-sentence cut ("and may include the use of intermediaries...") |
+| 9 | fixed | Security and Privacy Controls SP 800-53 Revision 5, page 191 | 393 | Yes | Started near a paragraph start but cut mid-discussion |
+| 10 | fixed | SEBI CSCRF Circular August 2024, page 128 | 396 | Partial | Cut mid-sentence at end ("patches, secur...") |
+
+- The chunk that holds the answer to my question 1 ("What responsibilities does the Govern function cover in NIST CSF 2.0?"): NIST CSF 2.0, GV function overview section.
+- I chose the structure strategy because 5 of 5 spot checks made sense alone compared to only 1 of 5 for fixed, and structure preserves table boundaries, code blocks, and section hierarchies without mid-sentence cuts.
+- Chunk size: 400 tokens, because 400 tokens (~1,600 characters) comfortably holds 2-3 standard compliance requirement paragraphs or an entire control enhancement with its parameters, while fitting within LLM context windows.
+
+### One thing that went wrong today, and how I fixed it
+
+During the initial unit testing of the chunking strategies, the fixed strategy's default overlap (60 tokens) caused a validation error when tested with smaller token limits (50 tokens). I updated the dispatch test to explicitly specify proportional overlap parameters, ensuring robust test isolation across custom configurations.
