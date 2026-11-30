@@ -69,8 +69,16 @@ async def run_async_migrations() -> None:
     database_url = config.get_main_option("sqlalchemy.url")
     url = make_url(database_url)
 
-    # Disable SSL for local PostgreSQL; require it for remote databases.
-    is_local = url.host in {"localhost", "127.0.0.1", "::1"}
+    # Disable SSL for local PostgreSQL and Docker Compose.
+    # Require SSL for remote database connections.
+    local_hosts = {
+        "localhost",
+        "127.0.0.1",
+        "::1",
+        "db",
+    }
+
+    is_local = url.host in local_hosts
     ssl_setting = False if is_local else "require"
 
     connectable = async_engine_from_config(
@@ -80,10 +88,11 @@ async def run_async_migrations() -> None:
         connect_args={"ssl": ssl_setting},
     )
 
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
-
-    await connectable.dispose()
+    try:
+        async with connectable.connect() as connection:
+            await connection.run_sync(do_run_migrations)
+    finally:
+        await connectable.dispose()
 
 
 def run_migrations_online() -> None:

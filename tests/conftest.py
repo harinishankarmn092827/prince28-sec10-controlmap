@@ -11,6 +11,7 @@ import asyncpg
 import pytest
 from alembic import command
 from alembic.config import Config
+from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
@@ -28,6 +29,8 @@ from app.main import app
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_DATA = PROJECT_ROOT / "app" / "data" / "sample_records.json"
+
+load_dotenv(PROJECT_ROOT / ".env")
 
 
 def get_test_database_url():

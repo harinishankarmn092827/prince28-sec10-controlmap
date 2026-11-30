@@ -1,4 +1,4 @@
-﻿## D03 — PostgreSQL and Database Migrations
+## D03 — PostgreSQL and Database Migrations
 
 ### Database Models
 - Database models are maintained in `app/database/models.py`.
@@ -496,3 +496,70 @@ On 2026-11-26, five extracted SEBI CSCRF source-document records were compared a
 - Remaining failure: document 35, SEBI CSCRF Circular August 2024.
 - Failure reason: Gemini rate limit and Groq API error.
 - The error-handling fix prevents the ORM rollback error, but the external provider failure remains unresolved.
+
+
+## D10 — Asynchronous Document Ingestion Queue
+
+**Objective:** Add an ARQ-based async worker for document ingestion, fix Docker Compose SSL issues with PostgreSQL, and ensure the full test suite (unit + integration) passes.
+
+### Changes made
+
+**`docker-compose.yml`** — Added a `worker:` service:
+- Runs `arq app.workers.ingest_worker.WorkerSettings`
+- Shares the `*app-env` YAML anchor (REDIS_URL, ingest settings, ADMIN_TOKEN, LLM keys)
+- `depends_on`: `db` (healthy), `redis` (healthy), `migrate` (completed_successfully)
+- Worker confirmed to start: `Starting worker for 1 functions: process_ingest_item`
+
+**`migrations/env.py`** — Fixed PostgreSQL SSL for Docker Compose:
+- Added `"db"` to the `local_hosts` set so the migration container skips SSL when connecting to the `db` service
+- Added `try/finally` block around `connectable.dispose()` for safe cleanup
+
+**`src/controlmap/ingest/fetch.py`** — Fixed Windows `PermissionError` on file rename:
+- Added a retry loop (5 attempts, 100 ms sleep) around `temporary.replace(destination)`
+- Fixes `WinError 5: Access is denied` caused by Windows Defender file locking during tests
+
+**`tests/conftest.py`** — Fixed integration test database configuration:
+- Added `from dotenv import load_dotenv` and `load_dotenv(PROJECT_ROOT / ".env")` so `TEST_DATABASE_URL` is loaded from `.env` automatically
+
+**`.env`** — Added `TEST_DATABASE_URL`:
+```
+TEST_DATABASE_URL="postgresql+asyncpg://controlmap:<password>@localhost:5432/controlmap_test"
+```
+(Never committed — in `.gitignore`)
+
+**`.env.example`** — Documented the new variable for future contributors.
+
+### Test results
+
+| Suite | Result |
+|-------|--------|
+| `ruff check .` | ✅ All checks passed |
+| `ruff format --check .` | ✅ 80 files already formatted |
+| `pytest tests/unit` | ✅ **89 passed**, 2 warnings |
+| `pytest tests/integration` | ✅ **14 passed**, 1 skipped, 1 warning |
+
+The 1 skipped test is `test_deployed_health_endpoint` — intentionally skipped when not deployed.
+
+### Docker stack status
+
+| Service | Status |
+|---------|--------|
+| `controlmap-db` (pgvector:pg17) | Up, healthy, port 5432 |
+| `controlmap-redis` (redis:7-alpine) | Up, healthy, port 6379 |
+| `controlmap-migrate` | Exited (0) — migrations applied successfully |
+| `controlmap-api` | Up, healthy, port 8000 |
+| `controlmap-worker` | Up — `arq` worker running `process_ingest_item` |
+
+**API health:**
+- `GET /health` → `200 OK {"status":"healthy","version":"v1","commit":"unknown"}`
+- `GET /ready` → `200 OK {"status":"ready"}`
+
+**Migration result:** `Import completed! Imported: 0, Skipped duplicates: 20` (all existing records preserved)
+
+### Worker design
+
+`WorkerSettings` defined in `app/workers/ingest_worker.py`:
+- `functions = [process_ingest_item]`
+- Redis connection from `settings.redis_url`
+- Job timeout, max_jobs, max_tries from application settings
+- Worker runs independently from the API process for horizontal scalability
