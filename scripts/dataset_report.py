@@ -26,8 +26,8 @@ END_MARKER = "<!-- generated:end -->"
 EMBEDDING_MODEL = "gemini-embedding-001"
 EMBEDDING_DIMENSIONS = 768
 FLOAT_BYTES = 4
-CHUNK_TOKENS = 800
-CHUNK_OVERLAP = 100
+CHUNK_TOKENS = 400
+CHUNK_OVERLAP = 60
 
 # Neon Free plan storage allowance.
 # Verify the current plan limits before making production decisions.
@@ -162,7 +162,7 @@ def human_size(size: int) -> str:
     """Format bytes as a readable size."""
     value = float(size)
 
-    for unit in ("B", "KB", "MB", "GB", "TB"):
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
         if value < 1024 or unit == "TB":
             return f"{value:.2f} {unit}"
         value /= 1024
