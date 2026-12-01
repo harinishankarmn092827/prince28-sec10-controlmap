@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Application, LLM gateway, and ingestion queue settings."""
+    """Application, LLM gateway, embedding, and ingestion queue settings."""
 
     app_name: str = "ControlMap"
     api_version: str = "v1"
@@ -35,6 +35,15 @@ class Settings(BaseSettings):
     usd_inr: float = 95.0
     prompts_dir: Path = Path("prompts")
 
+    # Embeddings (Day 12)
+    # Gemini's key is used unless EMBED_API_KEY is set.
+    embed_model: str = "gemini-embedding-001"
+    embed_dims: int = 768
+    embed_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    embed_api_key: str = ""
+    embed_batch: int = 16
+    embed_tpm: int = 25000
+
     # Async ingestion queue
     redis_url: str = "redis://localhost:6379"
     manifest_file: Path = Path("data/manifest.jsonl")
@@ -45,12 +54,10 @@ class Settings(BaseSettings):
     ingest_job_timeout: int = 60
     ingest_max_tries: int = 3
 
-    # Chunking (Day 11). Sizes are in tokens: about 4 characters each
+    # Chunking (Day 11). Sizes are in tokens: about 4 characters each.
     chunk_strategy: Literal["fixed", "structure"] = "structure"
-    chunk_tokens: int = 400  # the most a chunk may hold
-    chunk_overlap: int = (
-        60  # tokens repeated between two neighbours (fixed strategy only)
-    )
+    chunk_tokens: int = 400
+    chunk_overlap: int = 60
 
     model_config = SettingsConfigDict(
         env_file=".env",
