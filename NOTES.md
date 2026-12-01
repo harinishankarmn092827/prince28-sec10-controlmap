@@ -654,7 +654,7 @@ During the initial unit testing of the chunking strategies, the fixed strategy's
    - In contrast, `fixed` chunking cuts strictly by token window: across the corpus, **8** `fixed` chunks began mid-line on a `|` character, and **8 of 8 (100%)** were missing the table header separator (`|---|`), separating data rows from their column headers.
 4. **Semantic chunking, on paper**:
    - Semantic chunking embeds every individual sentence and splits where cosine similarity between adjacent sentences drops.
-   - We did not build it today because embedding every sentence across ~3.1M tokens would cost significant API calls, tokens, and latency *before* we even store chunks—whereas `structure` chunking uses Markdown headings, blank lines, and code/table fences for **$0** today, and tomorrow's Day 12 run embeds the final 9,837 chunks in a single pass.
+   - We did not build it today because embedding every sentence across ~3.1M tokens would cost significant API calls, tokens, and latency *before* we even store chunks—whereas `structure` chunking uses Markdown headings, blank lines, and code/table fences for **$0** today, and Day 12 adds embedding and cache infrastructure, but a full-corpus embedding run was not performed. Full-corpus execution remains separate from these verification checks.
 
 ## D12 - Embeddings, Retrieval Evaluation, and Capacity
 
