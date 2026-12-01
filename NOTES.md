@@ -655,3 +655,46 @@ During the initial unit testing of the chunking strategies, the fixed strategy's
 4. **Semantic chunking, on paper**:
    - Semantic chunking embeds every individual sentence and splits where cosine similarity between adjacent sentences drops.
    - We did not build it today because embedding every sentence across ~3.1M tokens would cost significant API calls, tokens, and latency *before* we even store chunks—whereas `structure` chunking uses Markdown headings, blank lines, and code/table fences for **$0** today, and tomorrow's Day 12 run embeds the final 9,837 chunks in a single pass.
+
+## D12 - Embeddings, Retrieval Evaluation, and Capacity
+
+### Retrieval evaluation dataset
+
+- Created `eval/retrieval_set.jsonl` from the existing retrieval questions.
+- Verified that the dataset contains 10 non-empty JSONL records.
+- Added `src/controlmap/retrieval/evalset.py` to load and validate evaluation queries.
+- The loader checks required fields, unique query IDs, relevant control IDs, JSON syntax, and empty datasets.
+- Added unit tests in `tests/unit/test_evalset.py`: 13 passed.
+
+### Embedding provider comparison
+
+- Added `scripts/compare_embeddings.py`.
+- The default comparison uses fake and local providers and does not call the paid API.
+- Both providers returned valid 16-dimensional vectors for three sample texts.
+- This is a functional and timing comparison, not a production retrieval-quality benchmark.
+- No paid API comparison or full-corpus embedding run was performed during these checks.
+
+### Vector capacity
+
+- Added `scripts/vector_capacity.py` and unit tests in `tests/unit/test_vector_capacity.py`.
+- Default estimate: 768 dimensions and 4 bytes per dimension.
+- Existing structure-chunking corpus: 9,837 chunks.
+- Estimated raw vector payload: 30,219,264 bytes (28.82 MiB, approximately 0.0281 GiB).
+- Estimate excludes indexes, row overhead, metadata, and other database usage.
+- The 2,604-chunk initial corpus estimate is approximately 7.63 MiB.
+- These are capacity estimates; they do not mean the complete corpus has been embedded.
+
+### Verification results
+
+- Embedding and retrieval targeted tests: 35 passed.
+- Evaluation dataset loader tests: 13 passed.
+- Vector capacity tests: 9 passed.
+- Total across these separate targeted runs: 57 passed.
+- Ruff checks passed for the new evaluation, comparison, capacity, and test files after import formatting was fixed.
+- Pytest emitted an optional PySocks dependency warning and a pytest-asyncio configuration deprecation warning; neither caused test failures.
+
+### Day 12 follow-up
+
+- Run the complete test suite and full Ruff check before merging.
+- Verify the capacity documentation against the active embedding configuration.
+- Use the existing embedding-cache tests to verify cache behavior; do not embed the entire corpus merely to complete this verification.
