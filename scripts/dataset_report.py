@@ -23,9 +23,8 @@ NOTES_FILE = ROOT / "NOTES.md"
 START_MARKER = "<!-- generated:start -->"
 END_MARKER = "<!-- generated:end -->"
 
-EMBEDDING_MODEL = "text-embedding-3-small"
-EMBEDDING_PRICE_PER_MILLION = 0.02
-EMBEDDING_DIMENSIONS = 1536
+EMBEDDING_MODEL = "gemini-embedding-001"
+EMBEDDING_DIMENSIONS = 768
 FLOAT_BYTES = 4
 CHUNK_TOKENS = 800
 CHUNK_OVERLAP = 100
@@ -389,8 +388,6 @@ def build_capacity_report(stats: dict) -> str:
         round(stats["extracted_characters"] / 4),
     )
 
-    embedding_cost = (estimated_tokens / 1_000_000) * EMBEDDING_PRICE_PER_MILLION
-
     effective_chunk_size = CHUNK_TOKENS - CHUNK_OVERLAP
 
     estimated_chunks = max(
@@ -399,12 +396,10 @@ def build_capacity_report(stats: dict) -> str:
     )
 
     vector_bytes = estimated_chunks * EMBEDDING_DIMENSIONS * FLOAT_BYTES
-
     vector_size = human_size(vector_bytes)
     free_storage_size = human_size(NEON_FREE_STORAGE_BYTES)
 
     corpus_percent = (stats["total_bytes"] / NEON_FREE_STORAGE_BYTES) * 100
-
     vector_percent = (vector_bytes / NEON_FREE_STORAGE_BYTES) * 100
 
     lines = [
@@ -416,22 +411,13 @@ def build_capacity_report(stats: dict) -> str:
             "completed embedding pipeline."
         ),
         "",
-        "## Embedding cost",
+        "## Embedding configuration",
         "",
-        f"**Estimated one-time embedding input cost: ${embedding_cost:.6f} USD**",
-        "",
-        (
-            f"This estimate covers approximately {estimated_tokens:,} "
-            f"tokens using `{EMBEDDING_MODEL}` at an assumed rate of "
-            "$0.02 per million input tokens."
-        ),
-        "",
-        (
-            "The estimate uses extracted characters divided by four. "
-            "Actual token counts depend on the tokenizer, cleaning, "
-            "chunking, and the text submitted to the embedding API. "
-            "Verify pricing before use."
-        ),
+        f"- Model: `{EMBEDDING_MODEL}`.",
+        f"- Embedding dimensions: {EMBEDDING_DIMENSIONS}.",
+        f"- Assumed vector storage: {FLOAT_BYTES} bytes per dimension.",
+        "- No embedding API cost is quoted because applicable pricing "
+        "and actual submitted token counts have not been verified.",
         "",
         "## PostgreSQL storage",
         "",
@@ -444,27 +430,39 @@ def build_capacity_report(stats: dict) -> str:
         f"The estimated extracted text is approximately {estimated_tokens:,} tokens.",
         "",
         (
-            f"At {EMBEDDING_DIMENSIONS} dimensions and four bytes "
-            f"per vector component, the raw vector payload is "
-            f"approximately **{vector_size}** for "
+            f"Using {CHUNK_TOKENS}-token chunks with "
+            f"{CHUNK_OVERLAP}-token overlap gives an estimated "
             f"{estimated_chunks:,} chunks."
         ),
         "",
         (
-            "This excludes PostgreSQL row overhead, indexes, metadata, "
-            "and other database contents."
+            f"At {EMBEDDING_DIMENSIONS} dimensions and "
+            f"{FLOAT_BYTES} bytes per dimension, the estimated raw "
+            f"vector payload is **{vector_size}** "
+            f"({vector_bytes:,} bytes)."
         ),
         "",
         (
-            f"The Neon Free plan provides **{free_storage_size} "
-            "of PostgreSQL storage per project**, according to the "
+            "This is a planning estimate based on extracted text. "
+            "It is not a measured chunk count or evidence that these "
+            "vectors have been generated or stored."
+        ),
+        "",
+        (
+            "Raw vector payload excludes PostgreSQL row overhead, "
+            "indexes, metadata, and other database contents."
+        ),
+        "",
+        (
+            f"The assumed Neon Free storage allowance is "
+            f"**{free_storage_size} per project**, based on the "
             f"[official Neon announcement]({NEON_FREE_STORAGE_SOURCE})."
         ),
         "",
         (
-            f"If the local document corpus were stored in PostgreSQL, "
-            f"its {human_size(stats['total_bytes'])} would represent "
-            f"approximately **{corpus_percent:.2f}%** of this allowance."
+            f"The local document files would represent approximately "
+            f"**{corpus_percent:.2f}%** of this allowance only if "
+            "they were stored in PostgreSQL."
         ),
         "",
         (
@@ -473,25 +471,9 @@ def build_capacity_report(stats: dict) -> str:
         ),
         "",
         (
-            "These percentages are separate estimates and must not be "
-            "treated as measured database usage. Local document files "
-            "do not consume PostgreSQL storage unless stored in the "
-            "database. Vector payload estimates exclude indexes, row "
-            "overhead, metadata, and other database contents."
-        ),
-        "",
-        (
-            "**Preliminary conclusion:** The estimated raw vector "
-            "payload is small relative to the stated Free plan "
-            "allowance. The project appears feasible within that "
-            "allowance based on these estimates, but actual database "
-            "usage and current plan limits must be verified."
-        ),
-        "",
-        (
-            "Plan limits can change. Check the Neon dashboard and "
-            "official documentation before making a production "
-            "capacity decision."
+            "These percentages are separate estimates, not measured "
+            "database usage. Verify current plan limits and actual "
+            "database usage before making a production capacity decision."
         ),
         "",
         "### Measure actual database usage",
@@ -519,45 +501,38 @@ def build_capacity_report(stats: dict) -> str:
         "## Least-certain estimate",
         "",
         (
-            "The least-certain figure is the number of tokens and "
-            "chunks that will actually be embedded."
+            "The actual number of chunks depends on document extraction, "
+            "cleaning, chunk boundaries, and overlap. The character-based "
+            "token estimate is approximate."
         ),
         "",
         (
-            "PDF extraction, repeated headers, document cleaning, "
-            "and chunk overlap can change the final count substantially."
-        ),
-        "",
-        (
-            "To improve the estimate, extract accepted documents, apply "
-            "the intended cleaning and chunking pipeline, count tokens "
-            "with the selected model's tokenizer, and record the actual "
-            "chunk count before embedding."
+            "For a more reliable estimate, run the intended extraction "
+            "and chunking pipeline and count the resulting chunks before "
+            "embedding."
         ),
         "",
         "## What changes at 10x corpus size?",
         "",
         (
-            "- Embedding cost and raw vector storage should grow "
-            "approximately 10x if the document mix, chunking rules, "
-            "and embedding dimensions remain unchanged."
+            "- Raw vector storage should grow approximately 10x if the "
+            "chunk count grows 10x and dimensions remain unchanged."
         ),
         (
             "- Measure database size, query latency, index build time, "
-            "and ingestion throughput; tune indexing or increase "
-            "storage capacity if necessary."
+            "and ingestion throughput as the corpus grows."
         ),
         "",
         "## Assumptions",
         "",
         f"- Chunk size: {CHUNK_TOKENS} tokens.",
         f"- Chunk overlap: {CHUNK_OVERLAP} tokens.",
+        f"- Embedding model: `{EMBEDDING_MODEL}`.",
         f"- Embedding dimensions: {EMBEDDING_DIMENSIONS}.",
-        "- Vector payload: four bytes per dimension, excluding database overhead.",
-        f"- Model: `{EMBEDDING_MODEL}`.",
-        "- Assumed price: $0.02 per million input tokens; verify current pricing.",
-        f"- Neon Free storage assumption: {free_storage_size} per project.",
-        f"- Storage allowance reference: {NEON_FREE_STORAGE_SOURCE}",
+        f"- Vector payload: {FLOAT_BYTES} bytes per dimension.",
+        "- Database indexes and overhead are excluded.",
+        "- Token counts and chunk counts are estimates.",
+        f"- Neon storage allowance reference: {NEON_FREE_STORAGE_SOURCE}",
     ]
 
     return "\n".join(lines)
