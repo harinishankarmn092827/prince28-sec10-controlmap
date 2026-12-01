@@ -448,3 +448,54 @@ class Chunk(Base):
             postgresql_ops={"metadata": "jsonb_path_ops"},
         ),
     )
+
+
+class EmbeddingCache(Base):
+    """Cache embedding vectors to avoid repeated embedding API requests."""
+
+    __tablename__ = "embedding_cache"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    content_hash: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+    )
+
+    model_name: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False,
+    )
+
+    dimensions: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    embedding: Mapped[list[float]] = mapped_column(
+        JSONB,
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "content_hash",
+            "model_name",
+            "dimensions",
+            name="uq_embedding_cache_content_model_dimensions",
+        ),
+        Index(
+            "ix_embedding_cache_content_hash",
+            "content_hash",
+        ),
+    )
