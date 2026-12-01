@@ -18,7 +18,7 @@ from sqlalchemy import (
 from sqlalchemy import (
     text as sql_text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, REAL
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
@@ -455,29 +455,23 @@ class EmbeddingCache(Base):
 
     __tablename__ = "embedding_cache"
 
-    id: Mapped[int] = mapped_column(
-        Integer,
-        primary_key=True,
-        autoincrement=True,
-    )
-
     content_hash: Mapped[str] = mapped_column(
         String(64),
-        nullable=False,
+        primary_key=True,
     )
 
     model_name: Mapped[str] = mapped_column(
         String(150),
-        nullable=False,
+        primary_key=True,
     )
 
     dimensions: Mapped[int] = mapped_column(
         Integer,
-        nullable=False,
+        primary_key=True,
     )
 
     embedding: Mapped[list[float]] = mapped_column(
-        JSONB,
+        ARRAY(REAL),
         nullable=False,
     )
 
@@ -488,12 +482,6 @@ class EmbeddingCache(Base):
     )
 
     __table_args__ = (
-        UniqueConstraint(
-            "content_hash",
-            "model_name",
-            "dimensions",
-            name="uq_embedding_cache_content_model_dimensions",
-        ),
         Index(
             "ix_embedding_cache_content_hash",
             "content_hash",
