@@ -37,10 +37,13 @@ def percentile(values: list[int], q: float) -> int:
 
 
 class ChunkRepository:
+    """Database operations for document chunks."""
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def pages(self, document_id: int) -> Pages:
+        """Return the pages belonging to a document in page order."""
         rows = (
             await self.session.execute(
                 select(Page.page_no, Page.text, Page.headings)
@@ -48,38 +51,67 @@ class ChunkRepository:
                 .order_by(Page.page_no)
             )
         ).all()
+
         return [
             (page_no, text, list(headings or [])) for page_no, text, headings in rows
         ]
 
     async def exists(self, document_id: int, strategy: str) -> bool:
+        """Return whether a document already has chunks for a strategy."""
         stmt = select(Chunk.id).where(
-            Chunk.document_id == document_id, Chunk.strategy == strategy
+            Chunk.document_id == document_id,
+            Chunk.strategy == strategy,
         )
         return await self.session.scalar(stmt.limit(1)) is not None
 
-    async def todo(self, strategy: str, *, rebuild: bool = False) -> list[Document]:
-        """Parsed documents without chunks of this strategy yet (or all if rebuild)."""
-        stmt = (
-            select(Document)
-            .where(Document.doc_type != "control_record")
-            .order_by(Document.id)
-        )
+    async def todo(
+        self,
+        strategy: str,
+        *,
+        rebuild: bool = False,
+        include_control_records: bool = False,
+    ) -> list[Document]:
+        """Return documents needing chunks for the selected strategy.
+
+        Control records are excluded by default to preserve the existing
+        corpus-chunking behavior. Set include_control_records=True to include
+        imported framework control records.
+
+        When rebuild=False, documents that already have chunks for the
+        requested strategy are skipped.
+        """
+        stmt = select(Document).order_by(Document.id)
+
+        if not include_control_records:
+            stmt = stmt.where(Document.doc_type != "control_record")
+
         if not rebuild:
             done = select(Chunk.document_id).where(Chunk.strategy == strategy)
             stmt = stmt.where(Document.id.not_in(done))
+
         return list(await self.session.scalars(stmt))
 
     async def replace(
-        self, document: Document, strategy: str, pieces: list[Piece]
+        self,
+        document: Document,
+        strategy: str,
+        pieces: list[Piece],
     ) -> int:
-        """Swap this document's chunks of one strategy for new ones."""
+        """Replace a document's chunks for one strategy.
+
+        Parent chunks are inserted first so their database IDs are available
+        when child chunks are inserted. Returns the number of non-parent
+        chunks created.
+        """
         await self.session.execute(
             delete(Chunk).where(
-                Chunk.document_id == document.id, Chunk.strategy == strategy
+                Chunk.document_id == document.id,
+                Chunk.strategy == strategy,
             )
         )
+
         meta = chunk_metadata(document)
+
         rows = {
             piece.ordinal: Chunk(
                 document_id=document.id,
@@ -96,29 +128,46 @@ class ChunkRepository:
             )
             for piece in pieces
         }
-        self.session.add_all(rows[p.ordinal] for p in pieces if p.kind == "parent")
-        await self.session.flush()  # parents get their ids first
+
+        self.session.add_all(
+            rows[piece.ordinal] for piece in pieces if piece.kind == "parent"
+        )
+
+        await self.session.flush()
+
         for piece in pieces:
             if piece.parent is not None:
                 rows[piece.ordinal].parent_id = rows[piece.parent].id
-        self.session.add_all(rows[p.ordinal] for p in pieces if p.kind != "parent")
+
+        self.session.add_all(
+            rows[piece.ordinal] for piece in pieces if piece.kind != "parent"
+        )
+
         await self.session.commit()
+
         return sum(piece.kind != "parent" for piece in pieces)
 
     async def refresh_metadata(self, document: Document) -> None:
-        """The document's record changed: its chunks copy the new fields."""
+        """Refresh the copied metadata for every chunk of a document."""
         chunks = (
             await self.session.scalars(
                 select(Chunk).where(Chunk.document_id == document.id)
             )
         ).all()
+
         meta = chunk_metadata(document)
+
         for chunk in chunks:
             chunk.metadata_ = meta
+
         await self.session.commit()
 
-    async def stats(self, strategy: str, limit_tokens: int) -> dict[str, Any]:
-        """Numbers that describe one strategy's chunks (parents counted separately)."""
+    async def stats(
+        self,
+        strategy: str,
+        limit_tokens: int,
+    ) -> dict[str, Any]:
+        """Return statistics describing chunks created with a strategy."""
         rows = (
             await self.session.execute(
                 select(Chunk.kind, Chunk.tokens, Chunk.sha256).where(
@@ -126,31 +175,40 @@ class ChunkRepository:
                 )
             )
         ).all()
+
         sizes = sorted(tokens for kind, tokens, _ in rows if kind != "parent")
         hashes = [sha for kind, _, sha in rows if kind != "parent"]
+
         kinds: dict[str, int] = {}
         for kind, _, _ in rows:
             kinds[kind] = kinds.get(kind, 0) + 1
+
         edges = [*BUCKETS, 10**9]
         histogram = [
             sum(low <= size < high for size in sizes)
             for low, high in zip(edges, edges[1:], strict=False)
         ]
+
         documents = await self.session.scalar(
             select(func.count(func.distinct(Chunk.document_id))).where(
                 Chunk.strategy == strategy
             )
         )
+
         biggest = (
             await self.session.execute(
                 select(Document.title, func.count())
                 .join(Chunk, Chunk.document_id == Document.id)
-                .where(Chunk.strategy == strategy, Chunk.kind != "parent")
+                .where(
+                    Chunk.strategy == strategy,
+                    Chunk.kind != "parent",
+                )
                 .group_by(Document.id, Document.title)
                 .order_by(func.count().desc())
                 .limit(1)
             )
         ).first()
+
         return {
             "strategy": strategy,
             "documents": documents or 0,
@@ -168,26 +226,38 @@ class ChunkRepository:
             "median": percentile(sizes, 0.50),
             "p90": percentile(sizes, 0.90),
             "max": sizes[-1] if sizes else 0,
-            "tiny": sum(size < 20 for size in sizes),  # too small to mean anything
+            "tiny": sum(size < 20 for size in sizes),
             "over": sum(size > limit_tokens for size in sizes),
             "duplicates": len(hashes) - len(set(hashes)),
             "histogram": histogram,
         }
 
     async def sample(
-        self, strategy: str, count: int, seed: int
+        self,
+        strategy: str,
+        count: int,
+        seed: int,
     ) -> list[dict[str, Any]]:
-        """`count` chunks picked at random (the same ones for the same seed)."""
+        """Return a deterministic random sample of non-parent chunks."""
         ids = list(
             await self.session.scalars(
                 select(Chunk.id)
-                .where(Chunk.strategy == strategy, Chunk.kind != "parent")
+                .where(
+                    Chunk.strategy == strategy,
+                    Chunk.kind != "parent",
+                )
                 .order_by(Chunk.id)
             )
         )
+
         if not ids:
             return []
-        chosen = random.Random(seed).sample(ids, min(count, len(ids)))
+
+        chosen = random.Random(seed).sample(
+            ids,
+            min(count, len(ids)),
+        )
+
         rows = (
             await self.session.execute(
                 select(Chunk, Document.title)
@@ -196,6 +266,7 @@ class ChunkRepository:
                 .order_by(Chunk.id)
             )
         ).all()
+
         return [
             {
                 "id": chunk.id,

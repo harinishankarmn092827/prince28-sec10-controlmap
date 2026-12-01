@@ -1,4 +1,4 @@
-"""ARQ worker for asynchronous document ingestion."""
+"""Background worker for downloading, parsing, chunking, and embedding documents."""
 
 import asyncio
 import json
@@ -14,7 +14,9 @@ from app.core.config import settings
 from app.database.connection import AsyncSessionLocal
 from app.database.models import Document, IngestItem, IngestJob
 from controlmap.db.chunks import ChunkRepository
+from controlmap.db.models import Chunk
 from controlmap.ingest.chunk import chunk_pages
+from controlmap.ingest.embed import ApiEmbedder, Embedder, embed_chunks
 from src.controlmap.ingest.fetch import Source, fetch_all, read_sources
 from src.controlmap.ingest.parse import parse_document
 from src.controlmap.ingest.store import (
@@ -35,6 +37,55 @@ TERMINAL_STATUSES = {"completed", "failed"}
 def utc_now() -> datetime:
     """Return the current UTC time."""
     return datetime.now(timezone.utc)
+
+
+async def embed_document_chunks(
+    session,
+    document_id: int,
+    strategy: str,
+    embedder: Embedder,
+) -> int:
+    """Embed non-parent chunks for one document and cache their vectors."""
+    result = await session.scalars(
+        select(Chunk)
+        .where(
+            Chunk.document_id == document_id,
+            Chunk.strategy == strategy,
+            Chunk.kind != "parent",
+        )
+        .order_by(Chunk.ordinal)
+    )
+    chunks = list(result)
+
+    if not chunks:
+        logger.info(
+            "No chunks available for embedding: document_id=%s strategy=%s",
+            document_id,
+            strategy,
+        )
+        return 0
+
+    vectors = await embed_chunks(
+        session,
+        [chunk.text for chunk in chunks],
+        embedder,
+    )
+
+    if len(vectors) != len(chunks):
+        raise RuntimeError(
+            f"Embedding count mismatch: expected {len(chunks)}, received {len(vectors)}"
+        )
+
+    await session.commit()
+
+    logger.info(
+        "Embedded document chunks: document_id=%s strategy=%s count=%s",
+        document_id,
+        strategy,
+        len(chunks),
+    )
+
+    return len(chunks)
 
 
 def find_source(source_url: str) -> Source:
@@ -95,7 +146,7 @@ def find_downloaded_record(source_url: str) -> dict:
 
 
 async def refresh_job_status(session, job_id: str) -> None:
-    """Recalculate job counters from its current item states."""
+    """Recalculate job counters from their current item states."""
     job = await session.get(IngestJob, job_id)
 
     if job is None:
@@ -148,7 +199,7 @@ async def update_item(
 
 
 async def process_ingest_item(ctx: dict, item_id: int) -> dict:
-    """Download, parse, and store one approved source document."""
+    """Download, parse, store, chunk, and embed one approved source document."""
     async with AsyncSessionLocal() as session:
         item = await session.get(IngestItem, item_id)
 
@@ -241,10 +292,12 @@ async def process_ingest_item(ctx: dict, item_id: int) -> dict:
 
             document_id = document.id
 
-            # Chunk the document if not already chunked with the chosen strategy
+            # Chunk the document if it has not been chunked using this strategy.
             repo = ChunkRepository(session)
+
             if not await repo.exists(document_id, settings.chunk_strategy):
                 pages_data = await repo.pages(document_id)
+
                 if pages_data:
                     pieces = chunk_pages(
                         pages_data,
@@ -252,7 +305,36 @@ async def process_ingest_item(ctx: dict, item_id: int) -> dict:
                         max_tokens=settings.chunk_tokens,
                         overlap=settings.chunk_overlap,
                     )
-                    await repo.replace(document, settings.chunk_strategy, pieces)
+
+                    await repo.replace(
+                        document,
+                        settings.chunk_strategy,
+                        pieces,
+                    )
+
+            # Embed existing and newly created chunks. Cached vectors are reused.
+            provided_embedder = ctx.get("embedder")
+            owns_embedder = provided_embedder is None
+            embedder = provided_embedder or ApiEmbedder()
+
+            try:
+                embedded_count = await embed_document_chunks(
+                    session,
+                    document_id,
+                    settings.chunk_strategy,
+                    embedder,
+                )
+
+                logger.info(
+                    "Document processing complete: document_id=%s "
+                    "strategy=%s embedded_chunks=%s",
+                    document_id,
+                    settings.chunk_strategy,
+                    embedded_count,
+                )
+            finally:
+                if owns_embedder:
+                    await embedder.close()
 
         await update_item(
             item_id,
