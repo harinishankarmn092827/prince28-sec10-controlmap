@@ -16,6 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.database.connection import get_db
 from app.database.models import LLMCall
+from app.services.retrieval_service import (
+    format_evidence,
+    retrieve_evidence,
+)
 from controlmap.llm.gateway import LLMGateway
 
 logger = logging.getLogger(__name__)
@@ -130,6 +134,45 @@ async def chat(
         yield f"event: metadata\ndata: {json.dumps({'request_id': request_id})}\n\n"
 
         try:
+            # Retrieve source passages for the latest user question.
+            latest_user_index = next(
+                (
+                    index
+                    for index in range(len(messages) - 1, -1, -1)
+                    if messages[index]["role"] == "user"
+                ),
+                None,
+            )
+
+            if latest_user_index is not None:
+                question = messages[latest_user_index]["content"]
+
+                try:
+                    evidence = await retrieve_evidence(session, question)
+                    evidence_context = format_evidence(evidence)
+
+                except Exception:
+                    logger.exception(
+                        "Source retrieval failed",
+                        extra={"request_id": request_id},
+                    )
+                    evidence_context = (
+                        "SOURCE RETRIEVAL UNAVAILABLE: The source database "
+                        "could not be searched for this request. Do not "
+                        "claim that retrieved documents support your answer. "
+                        "Be transparent about uncertainty."
+                    )
+
+                messages[latest_user_index]["content"] = (
+                    f"{question}\n\n"
+                    "--- BEGIN REFERENCE EVIDENCE ---\n"
+                    f"{evidence_context}\n"
+                    "--- END REFERENCE EVIDENCE ---\n\n"
+                    "Answer the original question using the reference "
+                    "evidence where relevant. Distinguish supported facts "
+                    "from uncertainty. Never invent source citations."
+                )
+
             async for chunk in gateway.stream(messages):
                 output_started = True
                 yield f"data: {json.dumps({'content': chunk})}\n\n"
@@ -147,7 +190,6 @@ async def chat(
                 extra={"request_id": request_id},
             )
 
-            # Never expose provider errors, credentials, or internal details.
             yield (
                 "event: error\n"
                 + "data: "
