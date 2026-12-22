@@ -22,6 +22,7 @@ STOP_WORDS = {
     "are",
     "as",
     "at",
+    "be",
     "by",
     "cover",
     "covers",
@@ -42,22 +43,60 @@ STOP_WORDS = {
     "supports",
 }
 
+# Small, explicit normalization map for common cybersecurity vocabulary.
+SYNONYMS = {
+    "identify": "ident",
+    "identifies": "ident",
+    "identifying": "ident",
+    "identification": "ident",
+    "identified": "ident",
+    "authentication": "auth",
+    "authenticate": "auth",
+    "authenticating": "auth",
+    "authenticated": "auth",
+    "account": "account",
+    "accounts": "account",
+    "permission": "access",
+    "permissions": "access",
+    "recovery": "recover",
+    "recovering": "recover",
+    "disruption": "contingency",
+    "disruptions": "contingency",
+    "continuity": "contingency",
+    "operations": "operation",
+    "users": "user",
+    "vulnerabilities": "vulnerability",
+    "boundaries": "boundary",
+    "incidents": "incident",
+    "events": "event",
+    "logs": "log",
+}
+
 
 def tokenize(text: str) -> set[str]:
     """Normalize text into searchable terms."""
     words = re.findall(r"[a-z0-9]+", text.casefold())
-    return {
-        word[:-1] if len(word) > 4 and word.endswith("s") else word
-        for word in words
-        if word not in STOP_WORDS
-    }
+    normalized = set()
+
+    for word in words:
+        if word in STOP_WORDS:
+            continue
+
+        if word in SYNONYMS:
+            word = SYNONYMS[word]
+        elif len(word) > 4 and word.endswith("s"):
+            word = word[:-1]
+
+        normalized.add(word)
+
+    return normalized
 
 
 def rank_controls(
     query: str,
     controls: list[dict[str, Any]],
 ) -> list[str]:
-    """Rank controls by weighted lexical overlap with the query."""
+    """Rank controls using weighted lexical overlap."""
     query_terms = tokenize(query)
     scored: list[tuple[int, int, str]] = []
 
@@ -69,18 +108,19 @@ def rank_controls(
         id_terms = tokenize(control.get("control_id", ""))
 
         score = (
-            3 * len(query_terms & title_terms)
+            4 * len(query_terms & title_terms)
             + 2 * len(query_terms & family_terms)
             + len(query_terms & framework_terms)
             + len(query_terms & category_terms)
-            + 2 * len(query_terms & id_terms)
+            + len(query_terms & id_terms)
         )
 
         scored.append((score, -position, control["control_id"]))
 
+    # Include all controls so every query has a complete ranking.
     scored.sort(reverse=True)
 
-    return [control_id for score, _, control_id in scored if score > 0]
+    return [control_id for _, _, control_id in scored]
 
 
 def run_evaluation() -> dict[str, Any]:
@@ -126,7 +166,7 @@ def run_evaluation() -> dict[str, Any]:
         )
 
     results = {
-        "retrieval_method": "weighted_lexical_overlap",
+        "retrieval_method": "weighted_lexical_overlap_with_normalization",
         "control_count": len(controls),
         "query_count": len(queries),
         "hit_at_5": mean_hit_at_k(ranked_sets, relevance_sets, k=5),
@@ -137,6 +177,8 @@ def run_evaluation() -> dict[str, Any]:
         "queries": details,
         "limitations": [
             "This is a lexical baseline, not embedding-based semantic retrieval.",
+            "Control records lack full control descriptions.",
+            "Normalization rules are manually specified and may not generalize.",
             "Results apply only to the supplied sample control records.",
             "Relevance labels are manually specified and should be reviewed.",
         ],

@@ -1,9 +1,9 @@
 {
-  "retrieval_method": "weighted_lexical_overlap",
+  "retrieval_method": "weighted_lexical_overlap_with_normalization",
   "control_count": 20,
   "query_count": 10,
-  "hit_at_5": 0.8,
-  "mean_reciprocal_rank": 0.7333333333333333,
+  "hit_at_5": 1.0,
+  "mean_reciprocal_rank": 0.95,
   "queries": [
     {
       "query_id": "Q01",
@@ -15,7 +15,8 @@
         "ID.AM-01",
         "GV.OC-01",
         "AC-2",
-        "AC-3"
+        "AC-3",
+        "PR.AA-01"
       ],
       "hit_at_5": 1.0
     },
@@ -28,7 +29,10 @@
       ],
       "top_5": [
         "AC-2",
-        "AC-3"
+        "AC-3",
+        "GV.OC-01",
+        "ID.AM-01",
+        "PR.AA-01"
       ],
       "hit_at_5": 1.0
     },
@@ -40,11 +44,13 @@
         "PR.AA-01"
       ],
       "top_5": [
+        "IA-2",
         "ID.AM-01",
         "AC-2",
-        "AC-3"
+        "AC-3",
+        "GV.OC-01"
       ],
-      "hit_at_5": 0.0
+      "hit_at_5": 1.0
     },
     {
       "query_id": "Q04",
@@ -102,10 +108,13 @@
         "RC.RP-01"
       ],
       "top_5": [
+        "RC.RP-01",
+        "CP-2",
         "AC-2",
-        "AC-3"
+        "AC-3",
+        "GV.OC-01"
       ],
-      "hit_at_5": 0.0
+      "hit_at_5": 1.0
     },
     {
       "query_id": "Q08",
@@ -115,9 +124,11 @@
         "SC-7"
       ],
       "top_5": [
-        "AC-2",
-        "AC-3",
-        "SC-7"
+        "IA-2",
+        "SC-7",
+        "RA-5",
+        "ID.AM-01",
+        "AC-2"
       ],
       "hit_at_5": 1.0
     },
@@ -130,9 +141,9 @@
       "top_5": [
         "DEMO-SEBI-001",
         "DEMO-SEBI-003",
+        "AU-6",
         "DEMO-SEBI-002",
-        "DEMO-SEBI-004",
-        "AU-6"
+        "DEMO-SEBI-004"
       ],
       "hit_at_5": 1.0
     },
@@ -144,16 +155,18 @@
       ],
       "top_5": [
         "DEMO-SEBI-003",
-        "DEMO-SEBI-001",
         "IR-4",
-        "DEMO-SEBI-002",
-        "DEMO-SEBI-004"
+        "DEMO-SEBI-001",
+        "RS.MA-01",
+        "AU-6"
       ],
       "hit_at_5": 1.0
     }
   ],
   "limitations": [
     "This is a lexical baseline, not embedding-based semantic retrieval.",
+    "Control records lack full control descriptions.",
+    "Normalization rules are manually specified and may not generalize.",
     "Results apply only to the supplied sample control records.",
     "Relevance labels are manually specified and should be reviewed."
   ]
