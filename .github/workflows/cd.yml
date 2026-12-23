@@ -1,4 +1,4 @@
-name: ControlMap CD
+﻿name: ControlMap CD
 
 on:
   workflow_run:
@@ -7,6 +7,7 @@ on:
       - completed
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +15,7 @@ permissions:
 jobs:
   deploy:
     name: Deploy and Verify
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' }}
+    if: ${{ vars.ENABLE_RENDER_DEPLOY == 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')) }}
     runs-on: ubuntu-latest
 
     steps:
@@ -23,7 +24,7 @@ jobs:
           RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "RENDER_DEPLOY_HOOK secret is missing."
+            echo "::error::RENDER_DEPLOY_HOOK secret is missing."
             exit 1
           fi
 
@@ -33,7 +34,7 @@ jobs:
 
       - name: Wait for expected commit to be deployed
         env:
-          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          EXPECTED_COMMIT: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
         run: |
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error \
@@ -72,5 +73,5 @@ jobs:
             sleep 10
           done
 
-          echo "Deployment verification failed."
+          echo "::error::Deployment verification failed."
           exit 1
