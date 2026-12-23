@@ -1,0 +1,367 @@
+{
+  "evaluation": "ControlMap semantic retrieval",
+  "dataset": "app\\evaluation\\retrieval_queries.json",
+  "controls_file": "app\\data\\sample_records.json",
+  "model_count": 2,
+  "results": [
+    {
+      "model": "gemini-embedding-001",
+      "dimensions": 3072,
+      "control_count": 20,
+      "query_count": 10,
+      "retrieval_method": "cosine_similarity",
+      "hit_at_5": 1.0,
+      "mean_reciprocal_rank": 1.0,
+      "cache": {
+        "cached_before": 0,
+        "cached_after_first_run": 30,
+        "embedded_first_run": 30,
+        "cached_after_second_run": 30,
+        "embedded_second_run": 0,
+        "second_run_vectors_identical": true
+      },
+      "elapsed_seconds": 40.8,
+      "queries": [
+        {
+          "query_id": "Q01",
+          "query": "Which control covers maintaining an inventory of organizational assets?",
+          "relevant_control_ids": [
+            "ID.AM-01"
+          ],
+          "top_5": [
+            "ID.AM-01",
+            "AC-2",
+            "GV.OC-01",
+            "CP-2",
+            "AU-6"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q02",
+          "query": "Which controls address managing user accounts and enforcing access permissions?",
+          "relevant_control_ids": [
+            "AC-2",
+            "AC-3"
+          ],
+          "top_5": [
+            "AC-3",
+            "AC-2",
+            "IA-2",
+            "PR.AA-01",
+            "AU-6"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q03",
+          "query": "Which controls help identify users and authenticate their identities?",
+          "relevant_control_ids": [
+            "IA-2",
+            "PR.AA-01"
+          ],
+          "top_5": [
+            "IA-2",
+            "PR.AA-01",
+            "AC-3",
+            "AC-2",
+            "ID.AM-01"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q04",
+          "query": "Which controls support monitoring network activity to detect cybersecurity threats?",
+          "relevant_control_ids": [
+            "DE.CM-01",
+            "DEMO-SEBI-004"
+          ],
+          "top_5": [
+            "DE.CM-01",
+            "DEMO-SEBI-004",
+            "RA-5",
+            "DEMO-SEBI-001",
+            "DEMO-SEBI-002"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q05",
+          "query": "Which controls cover recording security events and reviewing audit logs?",
+          "relevant_control_ids": [
+            "AU-2",
+            "AU-6"
+          ],
+          "top_5": [
+            "AU-2",
+            "AU-6",
+            "DEMO-SEBI-004",
+            "DE.CM-01",
+            "AC-2"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q06",
+          "query": "Which controls help an organization respond to and handle cybersecurity incidents?",
+          "relevant_control_ids": [
+            "IR-4",
+            "RS.MA-01"
+          ],
+          "top_5": [
+            "IR-4",
+            "RS.MA-01",
+            "DEMO-SEBI-003",
+            "DEMO-SEBI-001",
+            "CP-2"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q07",
+          "query": "Which controls support preparing for disruptions and recovering operations?",
+          "relevant_control_ids": [
+            "CP-2",
+            "RC.RP-01"
+          ],
+          "top_5": [
+            "RC.RP-01",
+            "CP-2",
+            "RS.MA-01",
+            "IR-4",
+            "DEMO-SEBI-002"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q08",
+          "query": "Which controls address identifying vulnerabilities and protecting system boundaries?",
+          "relevant_control_ids": [
+            "RA-5",
+            "SC-7"
+          ],
+          "top_5": [
+            "SC-7",
+            "RA-5",
+            "PR.AA-01",
+            "ID.AM-01",
+            "IA-2"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q09",
+          "query": "Which sample SEBI CSCRF record addresses cybersecurity governance for a mid-size regulated entity?",
+          "relevant_control_ids": [
+            "DEMO-SEBI-001"
+          ],
+          "top_5": [
+            "DEMO-SEBI-001",
+            "DEMO-SEBI-002",
+            "DEMO-SEBI-003",
+            "DEMO-SEBI-004",
+            "GV.OC-01"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q10",
+          "query": "Which sample SEBI CSCRF record covers incident reporting for a mid-size regulated entity?",
+          "relevant_control_ids": [
+            "DEMO-SEBI-003"
+          ],
+          "top_5": [
+            "DEMO-SEBI-003",
+            "DEMO-SEBI-001",
+            "DEMO-SEBI-002",
+            "DEMO-SEBI-004",
+            "RS.MA-01"
+          ],
+          "hit_at_5": 1.0
+        }
+      ]
+    },
+    {
+      "model": "gemini-embedding-2",
+      "dimensions": 3072,
+      "control_count": 20,
+      "query_count": 10,
+      "retrieval_method": "cosine_similarity",
+      "hit_at_5": 1.0,
+      "mean_reciprocal_rank": 1.0,
+      "cache": {
+        "cached_before": 30,
+        "cached_after_first_run": 30,
+        "embedded_first_run": 0,
+        "cached_after_second_run": 30,
+        "embedded_second_run": 0,
+        "second_run_vectors_identical": true
+      },
+      "elapsed_seconds": 33.837,
+      "queries": [
+        {
+          "query_id": "Q01",
+          "query": "Which control covers maintaining an inventory of organizational assets?",
+          "relevant_control_ids": [
+            "ID.AM-01"
+          ],
+          "top_5": [
+            "ID.AM-01",
+            "CM-2",
+            "AC-2",
+            "RA-5",
+            "PR.AA-01"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q02",
+          "query": "Which controls address managing user accounts and enforcing access permissions?",
+          "relevant_control_ids": [
+            "AC-2",
+            "AC-3"
+          ],
+          "top_5": [
+            "AC-2",
+            "PR.AA-01",
+            "AC-3",
+            "IA-2",
+            "ID.AM-01"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q03",
+          "query": "Which controls help identify users and authenticate their identities?",
+          "relevant_control_ids": [
+            "IA-2",
+            "PR.AA-01"
+          ],
+          "top_5": [
+            "IA-2",
+            "PR.AA-01",
+            "AC-2",
+            "ID.AM-01",
+            "AC-3"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q04",
+          "query": "Which controls support monitoring network activity to detect cybersecurity threats?",
+          "relevant_control_ids": [
+            "DE.CM-01",
+            "DEMO-SEBI-004"
+          ],
+          "top_5": [
+            "DE.CM-01",
+            "DEMO-SEBI-004",
+            "SC-7",
+            "DEMO-SEBI-001",
+            "RA-5"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q05",
+          "query": "Which controls cover recording security events and reviewing audit logs?",
+          "relevant_control_ids": [
+            "AU-2",
+            "AU-6"
+          ],
+          "top_5": [
+            "AU-6",
+            "AU-2",
+            "DEMO-SEBI-004",
+            "DEMO-SEBI-001",
+            "DEMO-SEBI-002"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q06",
+          "query": "Which controls help an organization respond to and handle cybersecurity incidents?",
+          "relevant_control_ids": [
+            "IR-4",
+            "RS.MA-01"
+          ],
+          "top_5": [
+            "RS.MA-01",
+            "IR-4",
+            "DEMO-SEBI-003",
+            "DEMO-SEBI-002",
+            "DEMO-SEBI-001"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q07",
+          "query": "Which controls support preparing for disruptions and recovering operations?",
+          "relevant_control_ids": [
+            "CP-2",
+            "RC.RP-01"
+          ],
+          "top_5": [
+            "RC.RP-01",
+            "CP-2",
+            "RS.MA-01",
+            "DEMO-SEBI-002",
+            "IR-4"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q08",
+          "query": "Which controls address identifying vulnerabilities and protecting system boundaries?",
+          "relevant_control_ids": [
+            "RA-5",
+            "SC-7"
+          ],
+          "top_5": [
+            "SC-7",
+            "RA-5",
+            "ID.AM-01",
+            "DEMO-SEBI-002",
+            "PR.AA-01"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q09",
+          "query": "Which sample SEBI CSCRF record addresses cybersecurity governance for a mid-size regulated entity?",
+          "relevant_control_ids": [
+            "DEMO-SEBI-001"
+          ],
+          "top_5": [
+            "DEMO-SEBI-001",
+            "DEMO-SEBI-002",
+            "DEMO-SEBI-003",
+            "DEMO-SEBI-004",
+            "GV.OC-01"
+          ],
+          "hit_at_5": 1.0
+        },
+        {
+          "query_id": "Q10",
+          "query": "Which sample SEBI CSCRF record covers incident reporting for a mid-size regulated entity?",
+          "relevant_control_ids": [
+            "DEMO-SEBI-003"
+          ],
+          "top_5": [
+            "DEMO-SEBI-003",
+            "DEMO-SEBI-001",
+            "DEMO-SEBI-002",
+            "DEMO-SEBI-004",
+            "RS.MA-01"
+          ],
+          "hit_at_5": 1.0
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Evaluation uses the supplied sample control records only.",
+    "Relevance labels are manually specified.",
+    "Model scores are comparable only for this evaluation dataset."
+  ]
+}

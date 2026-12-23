@@ -193,7 +193,23 @@ class ApiEmbedder:
                     input=list(texts),
                 )
 
-                ordered = sorted(response.data, key=lambda item: item.index)
+                response_data = list(response.data)
+
+                if len(response_data) != len(texts):
+                    raise RuntimeError(
+                        "The embedding provider returned an unexpected "
+                        "number of vectors."
+                    )
+
+                # Some compatible providers omit vector indices.
+                # Preserve response order when indices are unavailable.
+                if all(item.index is not None for item in response_data):
+                    ordered = sorted(
+                        response_data,
+                        key=lambda item: item.index,
+                    )
+                else:
+                    ordered = response_data
 
                 if len(ordered) != len(texts):
                     raise RuntimeError(
@@ -221,14 +237,27 @@ class ApiEmbedder:
             except Exception as exc:
                 last_error = exc
 
+                # Do not retry rate-limit errors; wait for quota recovery.
+                if getattr(exc, "status_code", None) == 429:
+                    raise RuntimeError(
+                        f"Embedding provider rate limit reached: {exc}"
+                    ) from exc
+
                 if attempt < self.max_retries:
                     await asyncio.sleep(min(2**attempt, 8))
 
-        if len(texts) > 1:
-            midpoint = len(texts) // 2
-            left = await self._request_batch(texts[:midpoint])
-            right = await self._request_batch(texts[midpoint:])
-            return left + right
+        if last_error is not None and (
+            getattr(last_error, "status_code", None) == 429
+            or getattr(
+                getattr(last_error, "response", None),
+                "status_code",
+                None,
+            )
+            == 429
+        ):
+            raise RuntimeError(
+                f"Embedding provider rate limit reached: {last_error}"
+            ) from last_error
 
         raise RuntimeError(
             f"Embedding request failed after retries: {last_error}"

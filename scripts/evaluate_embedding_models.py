@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from app.core.config import settings
 from app.database.connection import AsyncSessionLocal
 from app.evaluation.retrieval_metrics import (
     mean_hit_at_k,
@@ -30,8 +29,11 @@ RESULTS_PATH = BASE_DIR / "app" / "evaluation" / "embedding_model_eval_results.j
 # Candidate Gemini embedding models for evaluation.
 # Add additional models here when they are available to test.
 MODELS = [
+    "gemini-embedding-001",
     "gemini-embedding-2",
 ]
+
+EVALUATION_DIMENSIONS = 3072
 
 
 def load_json(path: Path) -> Any:
@@ -61,7 +63,7 @@ async def evaluate_model(
     """Evaluate one model and verify that its second run uses the cache."""
     embedder = ApiEmbedder(
         model_name=model_name,
-        dimensions=settings.embed_dims,
+        dimensions=EVALUATION_DIMENSIONS,
     )
 
     started = time.perf_counter()
@@ -99,11 +101,24 @@ async def evaluate_model(
                 dimensions=embedder.dimensions,
             )
 
-            # Verify that cache reuse returns identical stored vectors.
-            if vectors != second_vectors:
+            # Allow tiny floating-point differences from database storage.
+            # Reject missing vectors, shape mismatches, or material changes.
+            if len(vectors) != len(second_vectors):
                 raise RuntimeError(
-                    f"{model_name}: cached vectors differ from first-run vectors."
+                    f"{model_name}: cached vector count differs from first run."
                 )
+
+            for index, (first, second) in enumerate(
+                zip(vectors, second_vectors, strict=True)
+            ):
+                if len(first) != len(second) or any(
+                    abs(left - right) > 1e-6
+                    for left, right in zip(first, second, strict=True)
+                ):
+                    raise RuntimeError(
+                        f"{model_name}: cached vector {index} differs "
+                        "from first-run vector beyond floating-point tolerance."
+                    )
 
         query_vectors = vectors[: len(query_texts)]
         control_vectors = vectors[len(query_texts) :]
@@ -201,7 +216,7 @@ async def main() -> None:
     print("=" * 42)
     print(f"Controls: {len(controls)}")
     print(f"Queries: {len(queries)}")
-    print(f"Dimensions per model: {settings.embed_dims}")
+    print(f"Dimensions per model: {EVALUATION_DIMENSIONS}")
     print("API calls may incur usage charges.")
     print()
 
